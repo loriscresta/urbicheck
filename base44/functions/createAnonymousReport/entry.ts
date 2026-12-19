@@ -10,6 +10,20 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 const APP_URL = Deno.env.get('APP_URL') || 'https://urbicheck.it';
 const ENRICHMENT_API_URL = 'https://web-production-6e951.up.railway.app';
 const FREE_REPORTS_IP = 3;
+// Sicurezza (19/12/2026): copertura verificata lato server, tetti anti-abuso.
+const BETA_REGIONS = ['piemonte', 'liguria', 'lombardia'];
+const FREE_DAILY_IP_CAP = 60;            // max IP distinti/giorno che possono usare il free tier
+const FREE_REPORTS_UNKNOWN_IP_DAILY = 20; // bucket condiviso/giorno quando l'IP non e' determinabile
+const ALLOWED_FINALITA = ['acquisto_privato', 'investimento', 'sviluppo_immobiliare', 'asta_giudiziaria', 'due_diligence', 'valutazione_professionale'];
+const CODE_RE = /^[0-9A-Za-z\/\-._ ]{1,12}$/;
+
+function cleanText(v, max) {
+  return String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+function isBetaRegion(regione) {
+  const r = String(regione || '').toLowerCase();
+  return BETA_REGIONS.some((b) => r.includes(b));
+}
 
 function getClientIp(req) {
   const forwarded = req.headers.get('x-forwarded-for');
@@ -269,33 +283,126 @@ async function detectRailwayCached(base44, lat, lon) {
 }
 
 Deno.serve(async (req) => {
+  // Se la generazione fallisce dopo aver prenotato lo slot gratuito, lo slot viene restituito.
+  let releaseSlot = null;
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json();
-    const formData = body?.formData || body || {};
-    const geometry = formData.geometry_geojson || null; // poligono particella dall'anteprima (per mappa evidenziata)
+    const formData = { ...(body?.formData || body || {}) };
 
-    // Validazione minima
+    // ── Validazione e pulizia input (limiti di lunghezza, niente testo libero nel prompt) ──
+    formData.comune = cleanText(formData.comune, 80);
+    formData.foglio = cleanText(formData.foglio, 12);
+    formData.particella = cleanText(formData.particella, 12);
     if (!formData.comune || !formData.foglio || !formData.particella) {
       return Response.json({ ok: false, error: 'comune, foglio e particella sono obbligatori' }, { status: 400 });
     }
-
-    // ── Limite anti-abuso per IP (riusa FreeUsageIP, come chargeReport) ──────
-    const clientIp = getClientIp(req);
-    let ipRecord = null;
-    let ipFreeUsed = 0;
-    if (clientIp && clientIp !== 'unknown') {
-      const ipList = await base44.asServiceRole.entities.FreeUsageIP.filter({ ip_address: clientIp });
-      ipRecord = ipList[0] || null;
-      ipFreeUsed = ipRecord?.free_count || 0;
+    if (!CODE_RE.test(formData.foglio) || !CODE_RE.test(formData.particella)) {
+      return Response.json({ ok: false, error: 'foglio o particella non validi' }, { status: 400 });
     }
-    if (clientIp !== 'unknown' && ipFreeUsed >= FREE_REPORTS_IP) {
+    const sub = cleanText(formData.subalterno, 12);
+    formData.subalterno = sub && CODE_RE.test(sub) ? sub : null;
+    const sez = cleanText(formData.sezione_catastale, 12);
+    formData.sezione_catastale = sez && CODE_RE.test(sez) ? sez : null;
+    formData.indirizzo_immobile = cleanText(formData.indirizzo_immobile, 200) || null;
+    formData.provincia = cleanText(formData.provincia, 60) || null;
+    formData.regione = cleanText(formData.regione, 60) || null;
+    formData.finalita = ALLOWED_FINALITA.includes(formData.finalita) ? formData.finalita : 'acquisto_privato';
+
+    // Poligono dall'anteprima: accettato solo se e' un GeoJSON plausibile e di dimensione contenuta.
+    let geometry = null;
+    try {
+      const g = formData.geometry_geojson;
+      if (g && typeof g === 'object' && ['Feature', 'Polygon', 'MultiPolygon'].includes(g.type) && JSON.stringify(g).length <= 300000) geometry = g;
+    } catch (_) {}
+
+    // ── Copertura verificata lato server: il comune viene risolto su ComuneItalia ──
+    // (prima il blocco "solo Piemonte, Liguria, Lombardia" esisteva solo nel browser)
+    let comuneRow = null;
+    try {
+      let rows = await base44.asServiceRole.entities.ComuneItalia.filter({ nome: formData.comune }, 'nome', 10);
+      if (!rows || rows.length === 0) {
+        const esc = formData.comune.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        rows = await base44.asServiceRole.entities.ComuneItalia.filter({ nome: { $regex: `^${esc}$`, $options: 'i' } }, 'nome', 10);
+      }
+      if (rows && rows.length > 0) {
+        const hint = String(formData.provincia || '').toLowerCase();
+        const sig = cleanText(formData.sigla_provincia, 4).toLowerCase();
+        comuneRow = rows.find((r) => (hint && String(r.provincia || '').toLowerCase() === hint) || (sig && String(r.sigla_provincia || '').toLowerCase() === sig))
+          || (rows.length === 1 ? rows[0] : (rows.find((r) => isBetaRegion(r.regione)) || rows[0]));
+      }
+    } catch (_) {}
+    if (comuneRow) {
+      formData.comune = comuneRow.nome || formData.comune;
+      formData.regione = comuneRow.regione || formData.regione;
+      formData.provincia = comuneRow.provincia || formData.provincia;
+    }
+    if (!isBetaRegion(formData.regione)) {
+      return Response.json({
+        ok: false,
+        out_of_coverage: true,
+        message: 'La beta copre solo Piemonte, Liguria e Lombardia.',
+      }, { status: 200 });
+    }
+
+    // ── Limite anti-abuso per IP (FreeUsageIP) ──────────────────────────────
+    const clientIp = getClientIp(req);
+    const isUnknownIp = !clientIp || clientIp === 'unknown';
+    const ipKey = isUnknownIp ? 'unknown' : clientIp;
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const todayIso = dayStart.toISOString();
+    const nowIso = new Date().toISOString();
+
+    const ipList = await base44.asServiceRole.entities.FreeUsageIP.filter({ ip_address: ipKey });
+    let ipRecord = ipList[0] || null;
+    let ipFreeUsed = ipRecord?.free_count || 0;
+    const usedToday = !!ipRecord && String(ipRecord.last_used || '') >= todayIso;
+
+    if (isUnknownIp) {
+      // IP non determinabile: bucket condiviso con tetto giornaliero (prima era senza limite).
+      if (!usedToday) ipFreeUsed = 0;
+      if (ipFreeUsed >= FREE_REPORTS_UNKNOWN_IP_DAILY) {
+        return Response.json({
+          ok: false,
+          limit_reached: true,
+          message: 'Le analisi gratuite di oggi sono esaurite. Riprova domani oppure registrati per continuare.',
+        }, { status: 200 });
+      }
+    } else if (ipFreeUsed >= FREE_REPORTS_IP) {
       return Response.json({
         ok: false,
         limit_reached: true,
         message: 'Hai già usato le 3 analisi gratuite. Registrati o attiva un report per continuare.',
       }, { status: 200 });
     }
+
+    // Tetto giornaliero globale: limita il danno se il limite per IP viene aggirato.
+    if (!usedToday) {
+      try {
+        const activeToday = await base44.asServiceRole.entities.FreeUsageIP.filter({ last_used: { $gte: todayIso } }, '-last_used', FREE_DAILY_IP_CAP + 1);
+        if ((activeToday || []).length >= FREE_DAILY_IP_CAP) {
+          console.warn('createAnonymousReport: tetto giornaliero free raggiunto');
+          return Response.json({
+            ok: false,
+            limit_reached: true,
+            message: 'Le analisi gratuite di oggi sono esaurite. Riprova domani oppure registrati per continuare.',
+          }, { status: 200 });
+        }
+      } catch (_) {}
+    }
+
+    // ── Prenota lo slot PRIMA della generazione (~40s): richieste parallele non passano piu' tutte ──
+    const prevCount = ipFreeUsed;
+    if (ipRecord) {
+      await base44.asServiceRole.entities.FreeUsageIP.update(ipRecord.id, { free_count: prevCount + 1, last_used: nowIso });
+    } else {
+      ipRecord = await base44.asServiceRole.entities.FreeUsageIP.create({ ip_address: ipKey, free_count: 1, last_used: nowIso });
+    }
+    const reservedId = ipRecord?.id;
+    releaseSlot = async () => {
+      if (reservedId) await base44.asServiceRole.entities.FreeUsageIP.update(reservedId, { free_count: prevCount });
+    };
 
     // ── Coordinate opzionali dalla ricerca per indirizzo ────────────────────
     const lat = Number(formData.prefill_lat ?? formData.centroid_lat);
@@ -341,6 +448,8 @@ Deno.serve(async (req) => {
       ...(finalGeometry ? { geometry_geojson: finalGeometry } : {}),
     });
 
+    releaseSlot = null; // report creato: lo slot gratuito resta consumato
+
     // ── Public token + URL (72h), riusa l'infra esistente ───────────────────
     const token = crypto.randomUUID().replace(/-/g, '');
     const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
@@ -384,21 +493,7 @@ Deno.serve(async (req) => {
       console.error('createAnonymousReport: patch ferroviario failed:', e?.message);
     }
 
-    // ── Incrementa il contatore free per IP ─────────────────────────────────
-    if (clientIp && clientIp !== 'unknown') {
-      if (ipRecord) {
-        await base44.asServiceRole.entities.FreeUsageIP.update(ipRecord.id, {
-          free_count: ipFreeUsed + 1,
-          last_used: new Date().toISOString(),
-        });
-      } else {
-        await base44.asServiceRole.entities.FreeUsageIP.create({
-          ip_address: clientIp,
-          free_count: 1,
-          last_used: new Date().toISOString(),
-        });
-      }
-    }
+    // Contatore free per IP: gia' incrementato prima della generazione (prenotazione dello slot).
 
     // Log ricerca anonima — UNA sola voce per report, server-side (sempre affidabile, niente doppioni)
     try {
@@ -417,6 +512,7 @@ Deno.serve(async (req) => {
       free_reports_total: FREE_REPORTS_IP,
     });
   } catch (error) {
+    if (releaseSlot) { try { await releaseSlot(); } catch (_) {} }
     console.error('createAnonymousReport error:', error);
     return Response.json({ ok: false, error: error?.message || 'errore interno' }, { status: 500 });
   }
