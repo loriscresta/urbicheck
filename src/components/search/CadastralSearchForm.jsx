@@ -166,11 +166,21 @@ export default function CadastralSearchForm({ onSubmit, isLoading, submitLabel =
   useEffect(() => {
     if (!prefillData) return;
     if (prefillData.comune) {
-      base44.entities.ComuneItalia.filter({ nome: prefillData.comune }, "-created_date", 1).then(results => {
-        if (results[0]) setSelectedComune(results[0]);
-      }).catch(() => {});
+      // Match esatto; se non trova (es. "alessandria" minuscolo dalla homepage)
+      // riprova senza distinzione maiuscole/minuscole sul nome intero.
+      const nomeComune = String(prefillData.comune).trim();
+      const escaped = nomeComune.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      base44.entities.ComuneItalia.filter({ nome: nomeComune }, "-created_date", 1)
+        .then(results => {
+          if (results[0]) return results;
+          return base44.entities.ComuneItalia.filter({ nome: { $regex: `^${escaped}$`, $options: "i" } }, "nome", 1);
+        })
+        .then(results => {
+          if (results && results[0]) setSelectedComune(results[0]);
+        })
+        .catch(() => {});
     }
-    if (prefillData.foglio) {
+    if (prefillData.foglio || prefillData.particella) {
       setParcels([{ ...newParcel(prefillData.foglio, prefillData.particella || ""), sezione: prefillData.sezione || "" }]);
     }
     if (prefillData.finalita) setFinalita(prefillData.finalita);
