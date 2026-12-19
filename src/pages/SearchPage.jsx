@@ -31,7 +31,20 @@ export default function SearchPage() {
   const [publicPreview, setPublicPreview] = useState(null); // anteprima per utenti non loggati
   const [pendingFormData, setPendingFormData] = useState(null);
   const [pendingBatchData, setPendingBatchData] = useState(null); // salvato prima del redirect a /credits
-  const [exampleData, setExampleData] = useState(null);
+  // Precompila il form con i dati catastali arrivati dalla homepage
+  // (/search?comune=...&foglio=...&particella=...), come fa "Prova con un esempio".
+  const [exampleData, setExampleData] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const comune = (p.get("comune") || "").trim();
+      const foglio = (p.get("foglio") || "").trim();
+      const particella = (p.get("particella") || "").trim();
+      if (!comune && !foglio && !particella) return null;
+      return { comune, foglio, particella };
+    } catch (_) {
+      return null;
+    }
+  });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialAddress = searchParams.get("address");
