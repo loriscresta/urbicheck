@@ -10,7 +10,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 const APP_URL = Deno.env.get('APP_URL') || 'https://urbicheck.it';
 const ENRICHMENT_API_URL = 'https://web-production-6e951.up.railway.app';
 const FREE_REPORTS_IP = 3;
-// Sicurezza (19/12/2026): copertura verificata lato server, tetti anti-abuso.
+// Sicurezza (19/12/2026): copertura verificata lato server, tetti anti-abuso, slot prenotato prima della generazione.
 const BETA_REGIONS = ['piemonte', 'liguria', 'lombardia'];
 const FREE_DAILY_IP_CAP = 60;            // max IP distinti/giorno che possono usare il free tier
 const FREE_REPORTS_UNKNOWN_IP_DAILY = 20; // bucket condiviso/giorno quando l'IP non e' determinabile
