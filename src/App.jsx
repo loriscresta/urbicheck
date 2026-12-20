@@ -45,6 +45,12 @@ function MetaPixel() {
     initialized.current = true;
     if (getConsentStatus() === "granted") {
       loadMetaPixel();
+      // Webview FB/IG: il pixel browser non viene caricato, quindi il primo
+      // PageView non partirebbe mai. Lo mandiamo via CAPI (solo in quel caso,
+      // per non duplicare il PageView che fuori dal webview invia il pixel).
+      if (typeof window.fbq === "undefined") {
+        trackEvent("PageView");
+      }
     }
   }, []);
 
