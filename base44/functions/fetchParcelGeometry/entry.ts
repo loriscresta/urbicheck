@@ -79,7 +79,9 @@ async function searchWfsByInspireId(inspireId) {
 }
 
 async function searchWfsByBbox(lat, lon, delta, codiceBelfiore, foglio, particella) {
-  const bbox = `${lat - delta},${lon - delta},${lat + delta},${lon + delta}`;
+  // AdE risponde "Richiesta non valida" ai numeri con troppi decimali: arrotonda a 7 (fix 20/12/2026)
+  const la = Number(lat), lo = Number(lon);
+  const bbox = `${(la - delta).toFixed(7)},${(lo - delta).toFixed(7)},${(la + delta).toFixed(7)},${(lo + delta).toFixed(7)}`;
   const url = `${WFS_ADE_BASE}?language=ita&SERVICE=WFS&VERSION=2.0.0&TYPENAMES=CP:CadastralParcel&SRSNAME=urn:ogc:def:crs:EPSG::6706&BBOX=${bbox}&REQUEST=GetFeature&COUNT=20`;
   try {
     const res = await fetch(url, {
