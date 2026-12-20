@@ -133,7 +133,7 @@ export default function CookiePolicyPage() {
             <p>
               Uno strumento della piattaforma Base44 registra come viene usata la pagina (clic, scorrimento, pagine visitate, errori tecnici)
               per individuare malfunzionamenti e migliorare il servizio. Il contenuto dei campi compilati viene mascherato e gli indirizzi
-              email presenti nella pagina vengono oscurati. Le registrazioni sono accessibili solo al Titolare e puoi chiederne la cancellazione
+              email presenti nella pagina vengono oscurati. Le registrazioni sono conservate sulla piattaforma Base44, sono consultabili solo dal Titolare e puoi chiederne la cancellazione
               scrivendo ai contatti indicati sotto. Se accetti durante una visita, la registrazione parte dalla visita successiva.
             </p>
 
