@@ -45,7 +45,9 @@ async function wfsAdeLookup(lat, lon) {
   let best = null, bestDist = Infinity;
   // BBOX progressivo + retry: il WFS AdE è a volte intermittente e il geocode può cadere sulla strada.
   for (const d of [0.0008, 0.0018, 0.004]) {
-    const bbox = `${lat - d},${lon - d},${lat + d},${lon + d}`;
+    // AdE risponde "Richiesta non valida" ai numeri con troppi decimali: arrotonda a 7 (fix 20/12/2026)
+    const la = Number(lat), lo = Number(lon);
+    const bbox = `${(la - d).toFixed(7)},${(lo - d).toFixed(7)},${(la + d).toFixed(7)},${(lo + d).toFixed(7)}`;
     const url = `${WFS_ADE_BASE}?language=ita&SERVICE=WFS&VERSION=2.0.0&TYPENAMES=CP:CadastralParcel&SRSNAME=urn:ogc:def:crs:EPSG::6706&BBOX=${bbox}&REQUEST=GetFeature&COUNT=100`;
     let xml = null;
     for (let attempt = 0; attempt < 2 && !xml; attempt++) {
