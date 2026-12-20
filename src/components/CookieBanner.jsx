@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { trackEvent } from "@/lib/metaPixel";
+import { trackEvent, persistClickIds, safeStorageGet, safeStorageSet } from "@/lib/metaPixel";
 
 const CONSENT_KEY = "cookie_consent";
 
@@ -30,7 +30,7 @@ export function loadMetaPixel() {
 }
 
 export function getConsentStatus() {
-  return localStorage.getItem(CONSENT_KEY); // "granted" | "denied" | null
+  return safeStorageGet(CONSENT_KEY); // "granted" | "denied" | null (null anche se lo storage è bloccato)
 }
 
 export default function CookieBanner() {
@@ -42,15 +42,17 @@ export default function CookieBanner() {
   }, []);
 
   const handleAccept = () => {
-    localStorage.setItem(CONSENT_KEY, "granted");
+    safeStorageSet(CONSENT_KEY, "granted");
     loadMetaPixel();
+    // Nel webview FB/IG il pixel non c'è: creiamo noi _fbc/_fbp per la CAPI
+    persistClickIds();
     // Invia PageView via CAPI subito dopo il consenso
     setTimeout(() => trackEvent("PageView"), 500);
     setVisible(false);
   };
 
   const handleReject = () => {
-    localStorage.setItem(CONSENT_KEY, "denied");
+    safeStorageSet(CONSENT_KEY, "denied");
     setVisible(false);
   };
 
