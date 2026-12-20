@@ -74,7 +74,9 @@ export default function PrivacyPolicy() {
               Trasferimento Dati
             </h2>
             <p className="text-sm text-foreground leading-relaxed">
-              I dati non vengono trasferiti a paesi terzi. Stripe Inc. opera secondo il framework EU-US Data Privacy Framework.
+              Alcuni fornitori del servizio (Base44 Inc. per l'infrastruttura, Stripe Inc. per i pagamenti, Google per i caratteri
+              tipografici e, solo se hai dato il consenso ai cookie di marketing, Meta) possono trattare dati negli Stati Uniti,
+              con le garanzie previste dal GDPR (Clausole Contrattuali Standard o EU-US Data Privacy Framework).
             </p>
           </section>
 
@@ -83,8 +85,12 @@ export default function PrivacyPolicy() {
               Cookie
             </h2>
             <p className="text-sm text-foreground leading-relaxed">
-              Utilizziamo esclusivamente cookie tecnici necessari al funzionamento del servizio.
-              Non utilizziamo cookie di profilazione o di terze parti a scopo pubblicitario.
+              Utilizziamo strumenti tecnici necessari al funzionamento del servizio. Solo con il tuo consenso, espresso dal banner,
+              utilizziamo anche cookie di marketing di terze parti (Meta) per misurare le campagne pubblicitarie e registriamo la
+              sessione di navigazione per migliorare il servizio. In caso di consenso, alcuni dati (indirizzo IP, tipo di browser,
+              identificativi dei cookie e, per gli utenti registrati, l'email in forma cifrata non reversibile) vengono comunicati
+              a Meta Platforms Ireland Ltd. Puoi modificare la scelta in ogni momento. Dettagli nella{" "}
+              <Link to="/cookie-policy" className="text-primary hover:underline">Cookie Policy</Link>.
             </p>
           </section>
 
