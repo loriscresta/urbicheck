@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { trackEvent, persistClickIds, safeStorageGet, safeStorageSet } from "@/lib/metaPixel";
+import { applyConsentToPlatform } from "@/lib/consent";
 
 const CONSENT_KEY = "cookie_consent";
 
@@ -43,6 +44,7 @@ export default function CookieBanner() {
 
   const handleAccept = () => {
     safeStorageSet(CONSENT_KEY, "granted");
+    applyConsentToPlatform("granted");
     loadMetaPixel();
     // Nel webview FB/IG il pixel non c'è: creiamo noi _fbc/_fbp per la CAPI
     persistClickIds();
@@ -53,6 +55,7 @@ export default function CookieBanner() {
 
   const handleReject = () => {
     safeStorageSet(CONSENT_KEY, "denied");
+    applyConsentToPlatform("denied");
     setVisible(false);
   };
 
@@ -65,7 +68,7 @@ export default function CookieBanner() {
     >
       <div className="max-w-5xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-white/80 leading-relaxed text-center sm:text-left">
-          UrbiCheck usa cookie tecnici necessari al funzionamento del servizio e, previo tuo consenso, cookie di profilazione/marketing di terze parti (Meta Pixel) per finalità statistiche e pubblicitarie.{" "}
+          UrbiCheck usa strumenti tecnici necessari al funzionamento del servizio. Solo con il tuo consenso usa anche cookie di marketing di terze parti (Meta) per misurare le campagne pubblicitarie e registra la sessione di navigazione per migliorare il servizio. Puoi rifiutare e cambiare idea in ogni momento.{" "}
           <Link to="/cookie-policy" className="underline text-white/90 hover:text-white">
             Cookie Policy
           </Link>
