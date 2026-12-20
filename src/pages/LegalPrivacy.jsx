@@ -10,7 +10,7 @@ export default function LegalPrivacy() {
         </Link>
 
         <h1 className="text-2xl font-bold mb-1" style={{ color: '#1A3A6B' }}>🔒 Privacy Policy — UrbiCheck</h1>
-        <p className="text-xs text-gray-500 mb-8">Aggiornata: Maggio 2025 | Versione 1.0 | GDPR Reg. UE 2016/679</p>
+        <p className="text-xs text-gray-500 mb-8">Aggiornata: 20 dicembre 2026 | Versione 1.1 | GDPR Reg. UE 2016/679</p>
 
         {/* Nota importante */}
         <div className="mb-8 p-4 rounded-lg border border-amber-300 bg-amber-50 flex gap-3">
@@ -77,6 +77,8 @@ export default function LegalPrivacy() {
                     ["Erogazione del servizio", "Esecuzione contratto (art. 6.1.b GDPR)"],
                     ["Pagamenti", "Esecuzione contratto (art. 6.1.b GDPR)"],
                     ["Comunicazioni marketing", "Consenso (art. 6.1.a GDPR) — opzionale"],
+                    ["Misurazione delle campagne pubblicitarie (Meta), solo se accetti i cookie di marketing", "Consenso (art. 6.1.a GDPR) — opzionale"],
+                    ["Registrazione della sessione di navigazione per migliorare il servizio, solo se accetti dal banner", "Consenso (art. 6.1.a GDPR) — opzionale"],
                     ["Sicurezza e antifrode", "Legittimo interesse (art. 6.1.f GDPR)"],
                     ["Obblighi fiscali e legali", "Obbligo legale (art. 6.1.c GDPR)"],
                   ].map(([finalita, base], i) => (
@@ -101,17 +103,18 @@ export default function LegalPrivacy() {
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-gray-900 mb-3 border-b border-gray-200 pb-2">5. Responsabili del Trattamento</h2>
+            <h2 className="text-base font-bold text-gray-900 mb-3 border-b border-gray-200 pb-2">5. Responsabili del Trattamento e destinatari</h2>
             <ul className="space-y-1 list-disc list-inside">
               <li><strong>Base44 Inc.</strong> — Hosting e infrastruttura cloud (USA, SCC Dec. 2021/914/UE)</li>
               <li><strong>Stripe Inc.</strong> — Elaborazione pagamenti (USA, Standard Contractual Clauses)</li>
               <li>Servizi email transazionali per notifiche di sistema</li>
+              <li><strong>Meta Platforms Ireland Ltd.</strong> — Destinatario dei dati di misurazione pubblicitaria (indirizzo IP, tipo di browser, identificativi dei cookie, email in forma cifrata non reversibile per gli utenti registrati), <strong>solo se hai dato il consenso</strong> ai cookie di marketing. Dettagli nella <Link to="/cookie" className="text-blue-600 hover:underline">Cookie Policy</Link></li>
             </ul>
           </section>
 
           <section>
             <h2 className="text-base font-bold text-gray-900 mb-3 border-b border-gray-200 pb-2">6. Trasferimenti Extra-UE</h2>
-            <p>I dati trattati da Stripe Inc. e Base44 Inc. possono essere trasferiti negli USA con le garanzie delle <strong>Standard Contractual Clauses</strong> approvate con Decisione della Commissione Europea 2021/914/UE.</p>
+            <p>I dati trattati da Stripe Inc. e Base44 Inc. possono essere trasferiti negli USA con le garanzie delle <strong>Standard Contractual Clauses</strong> approvate con Decisione della Commissione Europea 2021/914/UE. Se hai dato il consenso ai cookie di marketing, Meta Platforms Ireland Ltd. può trasferire dati a Meta Platforms, Inc. (USA) alle condizioni indicate nella propria informativa.</p>
           </section>
 
           <section>
