@@ -8,7 +8,7 @@ import { catasto_resolver } from "@/functions/catasto_resolver";
 import CadastralSearchForm from "@/components/search/CadastralSearchForm.jsx";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { Shield, Info, Search, Loader2, CheckCircle2, XCircle } from "lucide-react";
-import { trackEvent } from "@/lib/metaPixel";
+import { trackEvent, newEventId } from "@/lib/metaPixel";
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { calculatePlanimetriaArea } from '@/functions/calculatePlanimetriaArea';
@@ -352,7 +352,7 @@ export default function SearchPage() {
     // Meta Pixel — Purchase SOLO se il report ha un costo reale (non gratuito)
     const realAmount = chargeResult?.amount_charged ?? 0;
     if (realAmount > 0) {
-      const purchaseEventId = crypto.randomUUID();
+      const purchaseEventId = newEventId();
       window.fbq?.('track', 'Purchase', { value: realAmount, currency: 'EUR' }, { eventID: purchaseEventId });
       trackEvent("Purchase", { customData: { value: realAmount, currency: "EUR" }, email: currentUser?.email, _event_id: purchaseEventId });
     }
@@ -607,7 +607,7 @@ export default function SearchPage() {
         trackEvent("Lead", { customData: { content_name: sharedCadastral.comune, currency: "EUR" }, email: user.email });
         // Meta Pixel — Purchase SOLO se il batch ha un costo reale (non gratuito)
         if (totalCost > 0) {
-          const batchPurchaseEventId = crypto.randomUUID();
+          const batchPurchaseEventId = newEventId();
           window.fbq?.('track', 'Purchase', { value: totalCost, currency: 'EUR' }, { eventID: batchPurchaseEventId });
           trackEvent("Purchase", { customData: { value: totalCost, currency: "EUR" }, email: user.email, _event_id: batchPurchaseEventId });
         }
